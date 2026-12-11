@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>串口终端</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Microsoft YaHei", sans-serif;
+    background: #1e1e1e; color: #d4d4d4;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+
+  header {
+    background: #252526; border-bottom: 1px solid #3c3c3c;
+    padding: 6px 12px; display: flex; align-items: center; gap: 10px; flex-shrink: 0;
+  }
+  .logo { font-size: 14px; font-weight: 600; color: #ccc; }
+  .tabs { display: flex; gap: 4px; }
+  .tab {
+    padding: 5px 16px; background: #333; border: none; color: #999;
+    cursor: pointer; border-radius: 3px; font-size: 12px; font-family: inherit;
+  }
+  .tab.active { background: #0e639c; color: #fff; }
+  .tab.off { opacity: .4; cursor: not-allowed; }
+  .status { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 12px; }
+  .btn {
+    padding: 5px 14px; background: #0e639c; border: none; color: #fff;
+    cursor: pointer; border-radius: 3px; font-size: 12px; font-family: inherit;
+  }
+  .btn:hover { background: #1177bb; }
+  .btn:disabled { background: #444; cursor: not-allowed; }
+  .btn.gray { background: #444; }
+  .btn.gray:hover { background: #555; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #666; }
+  .dot.on { background: #4ec9b0; box-shadow: 0 0 6px rgba(78,201,176,.8); }
+  .dot.off { background: #f14c4c; }
+
+  .main { flex: 1; display: flex; overflow: hidden; min-height: 0; }
+
+  .sidebar {
+    width: 200px; background: #252526; border-right: 1px solid #3c3c3c;
+    display: flex; flex-direction: column; flex-shrink: 0;
+  }
+  .side-head {
+    padding: 8px 10px; font-size: 12px; color: #888; border-bottom: 1px solid #3c3c3c;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .side-tabs { display: flex; border-bottom: 1px solid #3c3c3c; }
+  .side-tab {
+    flex: 1; padding: 7px 4px; background: transparent; border: none;
+    color: #888; cursor: pointer; font-size: 12px; font-family: inherit;
+    border-bottom: 2px solid transparent;
+  }
+  .side-tab.active { color: #dcdcaa; border-bottom-color: #0e639c; }
+  .side-tab:hover { color: #ccc; }
+  .side-panel { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .hl-hint { padding: 6px 10px; font-size: 10px; color: #555; border-top: 1px solid #333; }
+  #highlights { flex: 1; overflow-y: auto; padding: 6px; }
+  .hl-item {
+    padding: 6px 8px; margin-bottom: 4px; background: #2d2d30; border-radius: 3px;
+    font-size: 11px; position: relative; cursor: pointer;
+    border-left: 3px solid #666;
+  }
+  .hl-item:hover { background: #37373d; }
+  .hl-item .hl-row { display: flex; align-items: center; gap: 6px; }
+  .hl-item .hl-name { color: #dcdcaa; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hl-item .hl-pattern { color: #666; font-family: Consolas, monospace; font-size: 10px;
+                         overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+  .hl-item .hl-del {
+    position: absolute; top: 5px; right: 6px; display: none;
+    padding: 1px 5px; background: #444; border-radius: 2px; font-size: 10px; color: #ccc;
+  }
+  .hl-item:hover .hl-del { display: block; }
+  .hl-item .hl-del:hover { background: #f14c4c; color: #fff; }
+  .hl-swatch { width: 12px; height: 12px; border-radius: 2px; flex-shrink: 0; border: 1px solid #555; }
+  .hl-badge { font-size: 9px; color: #888; background: #3a3a3a; padding: 0 3px; border-radius: 2px; }
+  .side-head button { background: none; border: none; color: #4ea6ea; cursor: pointer; font-size: 11px; }
+  .side-head button:hover { color: #6bb6f0; }
+  #macros { flex: 1; overflow-y: auto; padding: 6px; }
+  .macro {
+    padding: 7px 10px; margin-bottom: 3px; background: #2d2d30; border-radius: 3px;
+    cursor: pointer; font-size: 12px; border-left: 2px solid transparent;
+    position: relative;
+  }
+  .macro:hover { background: #37373d; border-left-color: #0e639c; }
+  .macro.danger { border-left-color: #f14c4c; }
+  .macro .m-name { color: #dcdcaa; padding-right: 34px; }
+  .macro .m-desc { color: #707070; font-size: 11px; margin-top: 2px; }
+  .macro .m-edit {
+    position: absolute; top: 6px; right: 6px; display: none; gap: 3px;
+  }
+  .macro:hover .m-edit { display: flex; }
+  .macro .m-edit span {
+    padding: 1px 5px; background: #444; border-radius: 2px;
+    font-size: 10px; color: #ccc;
+  }
+  .macro .m-edit span:hover { background: #0e639c; color: #fff; }
+  .macro .m-edit span.del:hover { background: #f14c4c; }
+
+  .term-wrap {
+    flex: 1; display: flex; flex-direction: column; overflow: hidden;
+    background: #1a1a1a; min-width: 0; position: relative;
+  }
+
+  /* 终端本体：普通 div，靠 overflow 滚动，不依赖 canvas */
+  #term {
+    flex: 1; overflow-y: auto; padding: 8px 12px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12.5px; line-height: 1.5;
+    white-space: pre-wrap; word-break: break-all;
+    cursor: text;
+  }
+  #term > div { min-height: 1.5em; }
+
+  /* ANSI 颜色 */
+  .ansi-bold { font-weight: 700; }
+  .ansi-dim { opacity: .65; }
+  .ansi-underline { text-decoration: underline; }
+  .ansi-reverse { background: #d4d4d4; color: #1a1a1a; }
+  .ansi-fg-30 { color: #4d4d4d; } .ansi-fg-31 { color: #f14c4c; }
+  .ansi-fg-32 { color: #4ec9b0; } .ansi-fg-33 { color: #dcdcaa; }
+  .ansi-fg-34 { color: #569cd6; } .ansi-fg-35 { color: #c586c0; }
+  .ansi-fg-36 { color: #9cdcfe; } .ansi-fg-37 { color: #d4d4d4; }
+  .ansi-fg-90 { color: #7a7a7a; } .ansi-fg-91 { color: #ff6b6b; }
+  .ansi-fg-92 { color: #7ee787; } .ansi-fg-93 { color: #e5e510; }
+  .ansi-fg-94 { color: #4ea6ea; } .ansi-fg-95 { color: #d670d6; }
+  .ansi-fg-96 { color: #9cdcfe; } .ansi-fg-97 { color: #ffffff; }
+  .ansi-bg-40 { background: #1a1a1a; } .ansi-bg-41 { background: #7a2b2b; }
+  .ansi-bg-42 { background: #2b5a3a; } .ansi-bg-43 { background: #6b6220; }
+  .ansi-bg-44 { background: #1e3a5f; } .ansi-bg-45 { background: #4a2b5a; }
+  .ansi-bg-46 { background: #205a5a; } .ansi-bg-47 { background: #5a5a5a; }
+
+  #mask {
+    position: absolute; inset: 0; background: rgba(20,20,20,.9);
+    display: none; flex-direction: column; align-items: center; justify-content: center;
+    gap: 16px; z-index: 10;
+  }
+  #mask.show { display: flex; }
+  #mask h2 { font-size: 16px; color: #dcdcaa; font-weight: 600; }
+  #mask p { font-size: 13px; color: #999; max-width: 440px; text-align: center; line-height: 1.8; }
+  #mask .hint { font-size: 12px; color: #666; }
+  #mask code { background: #2d2d30; padding: 1px 6px; border-radius: 3px; color: #ce9178; }
+
+  .toolbar {
+    display: flex; gap: 6px; padding: 6px 10px; background: #252526;
+    border-top: 1px solid #3c3c3c; flex-shrink: 0; align-items: center;
+    font-size: 12px; color: #777;
+  }
+  .toolbar .sp { margin-left: auto; }
+  .keyhint { font-size: 11px; color: #666; }
+
+  .modal {
+    position: fixed; inset: 0; background: rgba(0,0,0,.6);
+    display: none; align-items: center; justify-content: center; z-index: 100;
+  }
+  .modal.show { display: flex; }
+  .modal-box {
+    background: #252526; border: 1px solid #3c3c3c; border-radius: 6px;
+    padding: 18px; min-width: 380px; max-width: 90vw;
+  }
+  .modal-box h3 { font-size: 14px; margin-bottom: 14px; color: #ccc; font-weight: 600; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 12px; color: #999; margin-bottom: 4px; }
+  .field input {
+    width: 100%; background: #1e1e1e; border: 1px solid #3c3c3c; color: #d4d4d4;
+    padding: 6px 9px; font-family: Consolas, monospace; font-size: 12px; border-radius: 3px;
+  }
+  .field input:focus { outline: none; border-color: #0e639c; }
+  .preview {
+    background: #1a1a1a; border: 1px solid #3c3c3c; padding: 8px; border-radius: 3px;
+    font-family: Consolas, monospace; font-size: 12px; color: #4ec9b0;
+    margin-bottom: 14px; word-break: break-all;
+  }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="logo">串口终端</span>
+  <div class="tabs" id="tabs"></div>
+  <div class="status">
+    <button class="btn gray" id="logBtn" title="切换设备串口日志输出">日志：开</button>
+    <button class="btn gray" id="exportBtn" title="导出当前终端内容">导出</button>
+    <button class="btn" id="loginBtn">登录 shell</button>
+    <span class="dot" id="dot"></span>
+    <span id="stxt">连接中</span>
+  </div>
+</header>
+
+<div class="main">
+  <div class="sidebar">
+    <div class="side-tabs">
+      <button class="side-tab active" data-panel="macro">宏指令</button>
+      <button class="side-tab" data-panel="hl">高亮</button>
+    </div>
+
+    <!-- 宏面板 -->
+    <div class="side-panel" id="panel-macro">
+      <div class="side-head">
+        <span>宏列表</span>
+        <div class="ops">
+          <button id="addMacro">+ 新增</button>
+          <button id="reload">重载</button>
+        </div>
+      </div>
+      <div id="macros"></div>
+    </div>
+
+    <!-- 高亮面板 -->
+    <div class="side-panel" id="panel-hl" style="display:none">
+      <div class="side-head">
+        <span>高亮规则</span>
+        <div class="ops">
+          <button id="addHl">+ 新增</button>
+        </div>
+      </div>
+      <div id="highlights"></div>
+      <div class="hl-hint">规则按顺序匹配，先命中先生效</div>
+    </div>
+  </div>
+
+  <div class="term-wrap">
+    <div id="term" tabindex="0"></div>
+    <div id="mask">
+      <h2>⚠ 当前未进入 shell</h2>
+      <p>设备串口正在输出应用日志，命令行不可用。<br>
+         点击右上角 <code>登录 shell</code>，工具会自动打断日志并登录。</p>
+      <span class="hint">登录流程约 10 秒</span>
+    </div>
+    <div class="toolbar">
+      <span class="keyhint">点击终端区域后可键盘输入 · Ctrl-C 中断 · Tab 补全 · ↑↓ 历史</span>
+      <span class="sp"></span>
+      <button class="btn gray" id="clr" style="padding:3px 10px;font-size:11px">清屏</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="modal">
+  <div class="modal-box">
+    <h3 id="m-title">执行宏</h3>
+    <div id="m-fields"></div>
+    <div class="preview" id="m-preview"></div>
+    <div class="modal-actions">
+      <button class="btn gray" id="m-cancel">取消</button>
+      <button class="btn" id="m-ok">发送</button>
+    </div>
+  </div>
+</div>
+
+<!-- 宏编辑弹窗 -->
+<div class="modal" id="editModal">
+  <div class="modal-box" style="min-width:480px">
+    <h3 id="e-title">编辑宏</h3>
+    <div class="field">
+      <label>名称</label>
+      <input type="text" id="e-name" placeholder="例如：查看进程">
+    </div>
+    <div class="field">
+      <label>描述</label>
+      <input type="text" id="e-desc" placeholder="简短说明这个宏做什么">
+    </div>
+    <div class="field">
+      <label>命令模板（用 <code>{参数名}</code> 表示参数）</label>
+      <input type="text" id="e-template" placeholder="例如：tail -n {n} /mnt/data/log/t33.log">
+    </div>
+    <div class="field">
+      <label>参数定义（每行一个，格式：参数名=默认值=显示名，可留空）</label>
+      <textarea id="e-params" rows="3" style="width:100%;background:#1e1e1e;border:1px solid #3c3c3c;color:#d4d4d4;padding:6px 9px;font-family:Consolas,monospace;font-size:12px;border-radius:3px;resize:vertical" placeholder="n=50=行数&#10;kw=ERROR=关键字"></textarea>
+    </div>
+    <div class="field" style="display:flex;align-items:center;gap:8px">
+      <input type="checkbox" id="e-danger" style="width:auto">
+      <label for="e-danger" style="margin:0;cursor:pointer">标记为危险操作（红色边框）</label>
+    </div>
+    <div class="preview" id="e-preview" style="color:#888">预览会显示在这里</div>
+    <div class="modal-actions">
+      <button class="btn gray" id="e-cancel">取消</button>
+      <button class="btn" id="e-save">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 高亮规则编辑弹窗 -->
+<div class="modal" id="hlModal">
+  <div class="modal-box" style="min-width:460px">
+    <h3 id="h-title">编辑高亮规则</h3>
+    <div class="field">
+      <label>规则名称</label>
+      <input type="text" id="h-name" placeholder="例如：错误">
+    </div>
+    <div class="field">
+      <label>匹配模式（支持正则，不区分大小写）</label>
+      <input type="text" id="h-pattern" placeholder="例如：\\[E\\]|ERROR|FATAL">
+    </div>
+    <div class="field">
+      <label>高亮颜色</label>
+      <div style="display:flex;gap:8px;align-items:center">
+        <input type="color" id="h-color" value="#f14c4c"
+               style="width:52px;height:32px;padding:2px;cursor:pointer">
+        <input type="text" id="h-color-text" value="#f14c4c"
+               style="flex:1" placeholder="#f14c4c">
+        <label style="display:flex;align-items:center;gap:4px;color:#999;font-size:12px;white-space:nowrap;cursor:pointer">
+          <input type="checkbox" id="h-bold" style="width:auto"> 加粗
+        </label>
+      </div>
+    </div>
+    <div class="field">
+      <label>预设色板（点击选用）</label>
+      <div id="h-palette" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+    </div>
+    <div class="preview" id="h-preview" style="color:#d4d4d4">测试文本预览</div>
+    <div class="modal-actions">
+      <button class="btn gray" id="h-cancel">取消</button>
+      <button class="btn" id="h-save">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 日志导出弹窗 -->
+<div class="modal" id="logModal">
+  <div class="modal-box" style="min-width:480px">
+    <h3>导出日志</h3>
+    <div class="field">
+      <label>输出路径（留空则保存到浏览器下载目录）</label>
+      <input type="text" id="lg-path" placeholder="例如：D:\\logs\\t33_20261211.log">
+    </div>
+    <div class="field">
+      <label>或选择另一台电脑/服务器上的目录</label>
+      <input type="text" id="lg-remote" placeholder="例如：\\\\192.168.1.100\\share\\logs">
+    </div>
+    <div style="font-size:11px;color:#777;margin-bottom:12px;line-height:1.7">
+      说明：<br>
+      · 「保存到浏览器目录」由浏览器弹出另存为对话框，可选择任意本地路径<br>
+      · 「保存到工具目录」写入服务端的 serial_tool/logs/，需填写绝对路径<br>
+      · 当前已累积 <span id="lg-count" style="color:#4ec9b0">0</span> 行
+    </div>
+    <div class="modal-actions">
+      <button class="btn gray" id="lg-cancel">取消</button>
+      <button class="btn gray" id="lg-browser">保存到浏览器目录</button>
+      <button class="btn" id="lg-server">保存到工具目录</button>
+    </div>
+  </div>
+</div>
+
+<script src="/vendor/ansi_term.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+
+let curKey = 't33';
+let es = null;
+let cfg = { macros: [] };
+let loggedIn = false;
+let term = null;
+
+// ---------- 终端初始化 ----------
+function initTerm() {
+  term = new AnsiTerm($('term'), { maxLines: 4000 });
+
+  // 键盘输入 → 串口原始字节
+  term.onData = data => sendBytes(data);
+
+  setTimeout(() => term.focus(), 400);
+}
+
+function sendBytes(data) {
+  const bytes = new TextEncoder().encode(data);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  const b64 = btoa(bin);
+  fetch('/api/bytes?k=' + curKey, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain' },
+    body: b64
+  }).then(r => {
+    if (!r.ok) {
+      return r.text().then(t => {
+        term.write('\n\x1b[31m[工具] 发送失败 HTTP ' + r.status + ': ' + t.slice(0, 80) + '\x1b[0m');
+      });
+    }
+  }).catch(e => {
+    term.write('\n\x1b[31m[工具] 发送异常: ' + e.message + '\x1b[0m');
+  });
+}
+
+// ---------- 连接 ----------
+let retryTimer = null;
+let retryCount = 0;
+
+function connect(key) {
+  if (es) { es.close(); es = null; }
+  if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+  if (term) term.clear();
+  $('dot').className = 'dot';
+  $('stxt').textContent = '连接中';
+  retryCount = 0;
+
+  openStream(key);
+}
+
+function openStream(key) {
+  es = new EventSource('/api/stream?k=' + key);
+
+  es.onopen = () => {
+    retryCount = 0;
+    $('dot').className = 'dot on';
+    $('stxt').textContent = '已连接';
+  };
+
+  es.onmessage = e => {
+    $('dot').className = 'dot on';
+    $('stxt').textContent = '已连接';
+    retryCount = 0;
+    if (!e.data || !term) return;
+    try {
+      const bin = atob(e.data);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+      term.write(text);
+    } catch (_) {}
+  };
+
+  es.onerror = () => {
+    if (key !== curKey) return;      // 已切走的旧连接不管
+    $('dot').className = 'dot off';
+    retryCount++;
+    $('stxt').textContent = '重连中(' + retryCount + ')';
+    try { es.close(); } catch (_) {}
+    es = null;
+    // 指数退避，最长 5 秒
+    const delay = Math.min(500 * retryCount, 5000);
+    retryTimer = setTimeout(() => {
+      if (key === curKey) openStream(key);
+    }, delay);
+  };
+}
+
+// ---------- 标签页 ----------
+function buildTabs(ports) {
+  const box = $('tabs');
+  box.innerHTML = '';
+  for (const p of ports) {
+    const b = document.createElement('button');
+    b.className = 'tab' + (p.key === curKey ? ' active' : '') + (p.ok ? '' : ' off');
+    b.textContent = p.label;
+    b.onclick = () => {
+      if (!p.ok) return;
+      document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      curKey = p.key;
+      connect(curKey);
+      updateLogBtn();
+      setTimeout(checkShell, 1500);
+    };
+    box.appendChild(b);
+  }
+}
+
+// ---------- shell 状态 ----------
+async function checkShell() {
+  // 4G 模组本身就是 shell，无需登录，直接显示可用
+  if (curKey === '4g') {
+    loggedIn = true;
+    $('mask').classList.remove('show');
+    const b = $('loginBtn');
+    b.textContent = '免登录';
+    b.disabled = true;
+    b.title = '4G 模组自带 shell，无需登录';
+    return true;
+  }
+
+  try {
+    const r = await fetch('/api/probe?k=' + curKey, { method: 'POST' });
+    const raw = await r.text();
+    const d = JSON.parse(raw);
+    loggedIn = !!d.shell;
+  } catch (_) {
+    loggedIn = false;
+  }
+  $('mask').classList.toggle('show', !loggedIn);
+  const btn = $('loginBtn');
+  if (loggedIn) {
+    btn.textContent = '已登录 shell';
+    btn.disabled = true;
+    if (term) term.focus();
+  } else {
+    btn.textContent = '登录 shell';
+    btn.disabled = false;
+  }
+  return loggedIn;
+}
+
+$('loginBtn').onclick = async () => {
+  const btn = $('loginBtn');
+  btn.disabled = true;
+  btn.textContent = '登录中…';
+  if (term) term.write('\n\x1b[36m[工具] 正在打断日志并登录，约 10 秒…\x1b[0m');
+  try {
+    const r = await fetch('/api/login?k=' + curKey, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user: 'root', passwd: 'Imi@123' })
+    });
+    const raw = await r.text();
+    let d = {};
+    try { d = JSON.parse(raw); } catch (_) {}
+    if (d.ok) {
+      loggedIn = true;
+      $('mask').classList.remove('show');
+      btn.textContent = '已登录 shell';
+      if (term) {
+        term.write('\n\x1b[32m[工具] 已进入 shell，可以直接敲命令了\x1b[0m');
+        term.focus();
+      }
+    } else {
+      btn.textContent = '登录 shell';
+      btn.disabled = false;
+      $('mask').classList.add('show');
+      if (term) term.write('\n\x1b[31m[工具] 登录失败: ' + (d.error || '未收到 login 提示') + '\x1b[0m');
+    }
+  } catch (e) {
+    btn.textContent = '登录 shell';
+    btn.disabled = false;
+    if (term) term.write('\n\x1b[31m[工具] 登录请求异常: ' + e.message + '\x1b[0m');
+  }
+};
+
+// ---------- 宏 ----------
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  }[c]));
+}
+
+function buildMacros() {
+  const box = $('macros');
+  box.innerHTML = '';
+  (cfg.macros || []).forEach((m, idx) => {
+    const d = document.createElement('div');
+    d.className = 'macro' + (m.danger ? ' danger' : '');
+    d.innerHTML =
+      '<div class="m-name">' + esc(m.name) + '</div>' +
+      '<div class="m-desc">' + esc(m.desc || '') + '</div>' +
+      '<div class="m-edit">' +
+        '<span data-act="edit">改</span>' +
+        '<span data-act="del" class="del">删</span>' +
+      '</div>';
+
+    // 点主体 = 执行
+    d.onclick = e => {
+      if (e.target.dataset.act) return;   // 点按钮不执行
+      runMacro(m);
+    };
+    // 点"改"
+    d.querySelector('[data-act="edit"]').onclick = e => {
+      e.stopPropagation();
+      openEdit(idx);
+    };
+    // 点"删"
+    d.querySelector('[data-act="del"]').onclick = e => {
+      e.stopPropagation();
+      if (!confirm('确定删除宏「' + m.name + '」？')) return;
+      cfg.macros.splice(idx, 1);
+      saveConfig().then(buildMacros);
+    };
+
+    box.appendChild(d);
+  });
+  if (!cfg.macros || !cfg.macros.length) {
+    box.innerHTML = '<div style="padding:10px;color:#666;font-size:12px">还没有宏，点上方「+ 新增」创建</div>';
+  }
+}
+
+// ---------- 宏编辑 ----------
+let editIdx = -1;
+
+function openEdit(idx) {
+  editIdx = idx;
+  const m = idx >= 0 ? cfg.macros[idx] : { name: '', desc: '', template: '', params: [], danger: false };
+  $('e-title').textContent = idx >= 0 ? '编辑宏' : '新增宏';
+  $('e-name').value = m.name || '';
+  $('e-desc').value = m.desc || '';
+  $('e-template').value = m.template || '';
+  $('e-danger').checked = !!m.danger;
+  $('e-params').value = (m.params || [])
+    .map(p => [p.key, p.default || '', p.label || ''].join('='))
+    .join('\n');
+  updateEditPreview();
+  $('editModal').classList.add('show');
+  $('e-name').focus();
+}
+
+function parseParams(text) {
+  const out = [];
+  for (const line of (text || '').split('\n')) {
+    const s = line.trim();
+    if (!s) continue;
+    const parts = s.split('=');
+    const key = (parts[0] || '').trim();
+    if (!key) continue;
+    out.push({
+      key: key,
+      default: (parts[1] || '').trim(),
+      label: (parts[2] || key).trim()
+    });
+  }
+  return out;
+}
+
+function updateEditPreview() {
+  let t = $('e-template').value || '(空)';
+  const params = parseParams($('e-params').value);
+  for (const p of params) {
+    t = t.split('{' + p.key + '}').join('[' + (p.label || p.key) + ']');
+  }
+  $('e-preview').textContent = '预览：' + t;
+  $('e-preview').style.color = '#4ec9b0';
+}
+
+async function saveConfig() {
+  try {
+    const r = await fetch('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(cfg)
+    });
+    const raw = await r.text();
+    let d = {};
+    try { d = JSON.parse(raw); } catch (_) {}
+    if (!d.ok) {
+      alert('保存失败: ' + (d.error || 'HTTP ' + r.status));
+      return false;
+    }
+    return true;
+  } catch (e) {
+    alert('保存异常: ' + e.message);
+    return false;
+  }
+}
+
+$('addMacro').onclick = () => openEdit(-1);
+
+$('e-cancel').onclick = () => $('editModal').classList.remove('show');
+
+$('e-template').oninput = updateEditPreview;
+$('e-params').oninput = updateEditPreview;
+
+$('e-save').onclick = async () => {
+  const name = $('e-name').value.trim();
+  const template = $('e-template').value.trim();
+  if (!name) { alert('名称不能为空'); $('e-name').focus(); return; }
+  if (!template) { alert('命令模板不能为空'); $('e-template').focus(); return; }
+
+  const obj = {
+    name: name,
+    desc: $('e-desc').value.trim(),
+    template: template,
+    params: parseParams($('e-params').value)
+  };
+  if ($('e-danger').checked) obj.danger = true;
+
+  if (!cfg.macros) cfg.macros = [];
+  if (editIdx >= 0) cfg.macros[editIdx] = obj;
+  else cfg.macros.push(obj);
+
+  const ok = await saveConfig();
+  if (ok) {
+    $('editModal').classList.remove('show');
+    buildMacros();
+  }
+};
+
+let curMacro = null;
+
+function runMacro(m) {
+  curMacro = m;
+  const params = m.params || [];
+  if (!params.length) {
+    sendLine(m.template);
+    return;
+  }
+  $('m-title').textContent = m.name;
+  const box = $('m-fields');
+  box.innerHTML = '';
+  for (const p of params) {
+    const div = document.createElement('div');
+    div.className = 'field';
+    div.innerHTML = '<label>' + esc(p.label || p.key) + '</label>' +
+      '<input type="text" data-key="' + esc(p.key) + '" value="' + esc(p.default || '') + '">';
+    box.appendChild(div);
+  }
+  updatePreview();
+  box.querySelectorAll('input').forEach(inp => {
+    inp.oninput = updatePreview;
+    inp.onkeydown = e => { if (e.key === 'Enter') doSendMacro(); };
+  });
+  $('modal').classList.add('show');
+  const f = box.querySelector('input');
+  if (f) { f.focus(); f.select(); }
+}
+
+function renderTemplate() {
+  if (!curMacro) return '';
+  let t = curMacro.template;
+  $('m-fields').querySelectorAll('input').forEach(inp => {
+    t = t.split('{' + inp.dataset.key + '}').join(inp.value);
+  });
+  return t;
+}
+
+function updatePreview() { $('m-preview').textContent = renderTemplate(); }
+function doSendMacro() {
+  const t = renderTemplate();
+  $('modal').classList.remove('show');
+  sendLine(t);
+}
+
+$('m-cancel').onclick = () => $('modal').classList.remove('show');
+$('m-ok').onclick = doSendMacro;
+
+// ---------- 发送一行 ----------
+function sendLine(text) {
+  if (!text) return;
+  if (term) term.write('\n\x1b[36m' + text + '\x1b[0m');
+  fetch('/api/send?k=' + curKey, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: text + '\r' })
+  }).catch(() => {});
+}
+
+$('clr').onclick = () => { if (term) { term.clear(); term.focus(); } };
+$('reload').onclick = init;
+
+// ---------- 日志开关 ----------
+// 4G 用 log ctl_enable_uart_debug_out；T33 无此开关（日志常开），按钮禁用
+let logOn = true;
+
+function updateLogBtn() {
+  const btn = $('logBtn');
+  if (curKey !== '4g') {
+    btn.textContent = '日志：常开';
+    btn.disabled = true;
+    btn.title = 'T33 的日志无法关闭';
+  } else {
+    btn.textContent = logOn ? '日志：开' : '日志：关';
+    btn.disabled = false;
+    btn.title = '切换 4G 串口日志输出';
+    btn.style.background = logOn ? '#444' : '#7a2b2b';
+  }
+}
+
+$('logBtn').onclick = async () => {
+  if (curKey !== '4g') return;
+  logOn = !logOn;
+  updateLogBtn();
+  const cmd = 'log ctl_enable_uart_debug_out ' + (logOn ? 'true' : 'false');
+  await fetch('/api/send?k=4g', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: cmd + '\r' })
+  }).catch(() => {});
+  if (term) {
+    term.write('\n\x1b[36m[工具] 日志已' + (logOn ? '打开' : '关闭') + '\x1b[0m');
+  }
+};
+
+// ---------- 初始化 ----------
+async function init() {
+  try {
+    cfg = await fetch('/api/config').then(r => r.json()) || {};
+  } catch (_) { cfg = {}; }
+  buildMacros();
+  buildHighlights();
+  refreshTermHighlights();
+
+  let ports = [];
+  try { ports = await fetch('/api/ports').then(r => r.json()); } catch (_) {}
+  if (ports.length) {
+    if (!ports.find(p => p.key === curKey && p.ok)) {
+      const f = ports.find(p => p.ok);
+      if (f) curKey = f.key;
+    }
+    buildTabs(ports);
+  }
+  connect(curKey);
+  updateLogBtn();
+  setTimeout(checkShell, 1500);
+}
+
+// ---------- 高亮规则管理 ----------
+const PRESET_COLORS = [
+  '#f14c4c', '#ff6b6b', '#dcdcaa', '#e5e510', '#4ec9b0',
+  '#9cdcfe', '#4ea6ea', '#c586c0', '#d670d6', '#ce9178',
+  '#b5cea8', '#7ee787', '#ffffff', '#7a7a7a'
+];
+
+let hlIdx = -1;
+
+function buildHighlights() {
+  const box = $('highlights');
+  box.innerHTML = '';
+  (cfg.highlights || []).forEach((h, idx) => {
+    const d = document.createElement('div');
+    d.className = 'hl-item';
+    d.style.borderLeftColor = h.color || '#666';
+    d.innerHTML =
+      '<div class="hl-row">' +
+        '<span class="hl-swatch" style="background:' + esc(h.color || '#666') + '"></span>' +
+        '<span class="hl-name"' +
+          (h.bold ? ' style="font-weight:700"' : '') +
+          '>' + esc(h.name) + '</span>' +
+        (h.bold ? '<span class="hl-badge">粗</span>' : '') +
+      '</div>' +
+      '<div class="hl-pattern">' + esc(h.pattern) + '</div>' +
+      '<span class="hl-del" data-act="del">删</span>';
+
+    d.onclick = e => {
+      if (e.target.dataset.act === 'del') {
+        e.stopPropagation();
+        if (!confirm('删除高亮规则「' + h.name + '」？')) return;
+        cfg.highlights.splice(idx, 1);
+        saveConfig().then(() => { buildHighlights(); refreshTermHighlights(); });
+        return;
+      }
+      openHlEdit(idx);
+    };
+    box.appendChild(d);
+  });
+  if (!cfg.highlights || !cfg.highlights.length) {
+    box.innerHTML = '<div style="padding:10px;color:#666;font-size:12px">还没有规则，点上方「+ 新增」</div>';
+  }
+}
+
+function openHlEdit(idx) {
+  hlIdx = idx;
+  const h = idx >= 0 ? cfg.highlights[idx]
+                     : { name: '', pattern: '', color: '#4ec9b0', bold: false };
+  $('h-title').textContent = idx >= 0 ? '编辑高亮规则' : '新增高亮规则';
+  $('h-name').value = h.name || '';
+  $('h-pattern').value = h.pattern || '';
+  $('h-color').value = h.color || '#4ec9b0';
+  $('h-color-text').value = h.color || '#4ec9b0';
+  $('h-bold').checked = !!h.bold;
+
+  // 色板
+  const pal = $('h-palette');
+  pal.innerHTML = '';
+  for (const c of PRESET_COLORS) {
+    const sw = document.createElement('div');
+    sw.style.cssText = 'width:20px;height:20px;border-radius:3px;cursor:pointer;border:2px solid transparent;background:' + c;
+    sw.title = c;
+    sw.onclick = () => { $('h-color').value = c; $('h-color-text').value = c; updateHlPreview(); };
+    pal.appendChild(sw);
+  }
+
+  updateHlPreview();
+  $('hlModal').classList.add('show');
+  $('h-name').focus();
+}
+
+function updateHlPreview() {
+  const pv = $('h-preview');
+  const color = $('h-color').value;
+  const bold = $('h-bold').checked;
+  const sample = '2026-12-11 12:00:00 [E] sample text';
+  pv.textContent = sample;
+  pv.style.color = color;
+  pv.style.fontWeight = bold ? '700' : '400';
+}
+
+$('addHl').onclick = () => openHlEdit(-1);
+$('h-cancel').onclick = () => $('hlModal').classList.remove('show');
+$('h-color').oninput = () => { $('h-color-text').value = $('h-color').value; updateHlPreview(); };
+$('h-color-text').oninput = () => {
+  const v = $('h-color-text').value.trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(v)) { $('h-color').value = v; updateHlPreview(); }
+};
+$('h-bold').onchange = updateHlPreview;
+
+$('h-save').onclick = async () => {
+  const name = $('h-name').value.trim();
+  const pattern = $('h-pattern').value.trim();
+  const color = $('h-color-text').value.trim() || $('h-color').value;
+  if (!name) { alert('规则名称不能为空'); $('h-name').focus(); return; }
+  if (!pattern) { alert('匹配模式不能为空'); $('h-pattern').focus(); return; }
+  // 校验正则
+  try { new RegExp(pattern); }
+  catch (e) { alert('正则表达式无效: ' + e.message); $('h-pattern').focus(); return; }
+  if (!/^#[0-9a-fA-F]{6}$/.test(color)) { alert('颜色格式应为 #RRGGBB'); return; }
+
+  const obj = { name, pattern, color };
+  if ($('h-bold').checked) obj.bold = true;
+
+  if (!cfg.highlights) cfg.highlights = [];
+  if (hlIdx >= 0) cfg.highlights[hlIdx] = obj;
+  else cfg.highlights.push(obj);
+
+  if (await saveConfig()) {
+    $('hlModal').classList.remove('show');
+    buildHighlights();
+    refreshTermHighlights();
+  }
+};
+
+// 把规则应用到终端：重新渲染已有内容
+function refreshTermHighlights() {
+  if (!term) return;
+  term.setHighlights(cfg.highlights || []);
+}
+
+// ---------- 日志导出 ----------
+let exportLines = [];
+
+$('exportBtn').onclick = () => {
+  exportLines = term ? term.getTextLines() : [];
+  $('lg-count').textContent = exportLines.length;
+  $('lg-path').value = defaultExportPath();
+  $('logModal').classList.add('show');
+};
+
+function defaultExportPath() {
+  const d = new Date();
+  const p2 = n => String(n).padStart(2, '0');
+  const stamp = d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '_' +
+                p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds());
+  return 'serial_tool/logs/' + curKey + '_' + stamp + '.log';
+}
+
+$('lg-cancel').onclick = () => $('logModal').classList.remove('show');
+
+// 方案1：浏览器另存为，用户可任选本地路径
+$('lg-browser').onclick = () => {
+  const text = exportLines.join('\n');
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const name = $('lg-path').value.trim().split(/[\\/]/).pop() || 'serial.log';
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  $('logModal').classList.remove('show');
+  if (term) term.write('\n\x1b[32m[工具] 已导出 ' + exportLines.length + ' 行（浏览器下载）\x1b[0m');
+};
+
+// 方案2：写到服务端指定路径
+$('lg-server').onclick = async () => {
+  const path = $('lg-path').value.trim();
+  if (!path) { alert('请填写输出路径'); return; }
+  try {
+    const r = await fetch('/api/export', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: path, lines: exportLines })
+    });
+    const raw = await r.text();
+    let d = {};
+    try { d = JSON.parse(raw); } catch (_) {}
+    if (d.ok) {
+      $('logModal').classList.remove('show');
+      if (term) term.write('\n\x1b[32m[工具] 已写入 ' + d.path + '（' + d.count + ' 行）\x1b[0m');
+    } else {
+      alert('写入失败: ' + (d.error || 'HTTP ' + r.status));
+    }
+  } catch (e) {
+    alert('写入异常: ' + e.message);
+  }
+};
+
+// ---------- 侧栏切换 ----------
+document.querySelectorAll('.side-tab').forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll('.side-tab').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    $('panel-macro').style.display = b.dataset.panel === 'macro' ? 'flex' : 'none';
+    $('panel-hl').style.display = b.dataset.panel === 'hl' ? 'flex' : 'none';
+  };
+});
+
+initTerm();
+init();
+</script>
+</body>
+</html>

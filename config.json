@@ -1,0 +1,162 @@
+{
+  "highlights": [
+    {
+      "name": "错误",
+      "pattern": "\\[E\\]|ERR|ERROR|FATAL|fail|Fail|failed",
+      "color": "#f14c4c",
+      "bold": true
+    },
+    {
+      "name": "警告",
+      "pattern": "\\[W\\]|WARN|Warning",
+      "color": "#dcdcaa",
+      "bold": false
+    },
+    {
+      "name": "信息",
+      "pattern": "\\[I\\]",
+      "color": "#9cdcfe",
+      "bold": false
+    },
+    {
+      "name": "调试",
+      "pattern": "\\[D\\]",
+      "color": "#7a7a7a",
+      "bold": false
+    },
+    {
+      "name": "OTA",
+      "pattern": "ota|OTA|upgrade|recovery",
+      "color": "#c586c0",
+      "bold": true
+    },
+    {
+      "name": "休眠唤醒",
+      "pattern": "suspend|Suspend|wakeup|wake latched|sleep",
+      "color": "#4ec9b0",
+      "bold": false
+    },
+    {
+      "name": "sensor",
+      "pattern": "sensor|gc20c3|gc4053|AddSensor",
+      "color": "#ce9178",
+      "bold": false
+    },
+    {
+      "name": "崩溃重启",
+      "pattern": "restart|reboot|reset|panic|Oops",
+      "color": "#ff6b6b",
+      "bold": true
+    },
+    {
+      "name": "内存",
+      "pattern": "mem\\(kB\\)|oom|OOM|rss|vsz",
+      "color": "#b5cea8",
+      "bold": false
+    },
+    {
+      "name": "网络",
+      "pattern": "mqtt|MQTT|kcp|KCP|ICE|rtc",
+      "color": "#569cd6",
+      "bold": false
+    }
+  ],
+  "macros": [
+    {
+      "name": "查看进程",
+      "template": "ps | head -20",
+      "desc": "列出进程",
+      "params": []
+    },
+    {
+      "name": "内存占用",
+      "template": "free -m; echo ---; cat /proc/meminfo | head -5",
+      "desc": "查看内存",
+      "params": []
+    },
+    {
+      "name": "系统负载",
+      "template": "uptime; echo ---; top -b -n1 | head -12",
+      "desc": "CPU 负载",
+      "params": []
+    },
+    {
+      "name": "查看日志尾部",
+      "template": "tail -n {n} /mnt/data/log/t33.log",
+      "desc": "查看 T33 日志",
+      "params": [
+        {
+          "key": "n",
+          "default": "50",
+          "label": "行数"
+        }
+      ]
+    },
+    {
+      "name": "grep 日志",
+      "template": "grep -a '{kw}' /mnt/data/log/t33.log | tail -30",
+      "desc": "在日志里搜关键字",
+      "params": [
+        {
+          "key": "kw",
+          "default": "ERROR",
+          "label": "关键字"
+        }
+      ]
+    },
+    {
+      "name": "设置环境变量",
+      "template": "factory set {key} {val}",
+      "desc": "写 factory 项",
+      "params": [
+        {
+          "key": "key",
+          "default": "t33_not_sleep",
+          "label": "键名"
+        },
+        {
+          "key": "val",
+          "default": "1",
+          "label": "值"
+        }
+      ]
+    },
+    {
+      "name": "读取 factory 项",
+      "template": "factory get {key}",
+      "desc": "读 factory 项",
+      "params": [
+        {
+          "key": "key",
+          "default": "sensor_num",
+          "label": "键名"
+        }
+      ]
+    },
+    {
+      "name": "关闭休眠",
+      "template": "factory set t33_not_sleep 1",
+      "desc": "禁止 T33 休眠，防串口打断",
+      "params": []
+    },
+    {
+      "name": "查看 sensor",
+      "template": "ls /mnt/usr/ko/ | grep sensor; echo ---; cat /proc/jz/sinfo/info 2>/dev/null",
+      "desc": "确认加载的 sensor",
+      "params": []
+    },
+    {
+      "name": "磁盘空间",
+      "template": "df -h; echo ---; du -sh /mnt/data/* 2>/dev/null | sort -h | tail -10",
+      "desc": "查看存储占用",
+      "params": []
+    },
+    {
+      "name": "重启设备",
+      "template": "reboot",
+      "desc": "重启 T33（危险）",
+      "params": [],
+      "danger": true
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+# 运行时日志
+logs/
+*.log
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# 编辑器
+.vscode/
+.idea/
+*.swp
+*~
+
+# Windows
+Thumbs.db
+desktop.ini
+
+# 临时文件
+*.tmp
+*.bak
+vendor/xterm*
+
+# 已废弃：xterm 渲染器（改用 ansi_term.js 自绘）
+vendor/
